@@ -1,36 +1,66 @@
-import  { useState, useEffect } from 'react';
-import { 
-  Code, 
-  Mail, 
-  Phone, 
-  MapPin, 
-  Github, 
-  Linkedin, 
-  ExternalLink,
+import  { useState, useEffect, useRef } from 'react';
+import {
+  Code,
+  Mail,
+  Phone,
+  MapPin,
+  Linkedin,
   ChevronDown,
   Menu,
   X,
   Database,
   Server,
   Globe,
-  
+  Briefcase,
+  GraduationCap,
+  MessageCircle,
+  Car,
+  Plane,
+  Film,
+  Send,
+  CheckCircle,
+  AlertCircle,
+  Loader2,
 } from 'lucide-react';
+
+declare global {
+  interface Window {
+    emailjs: {
+      init: (userId: string) => void;
+      sendForm: (serviceId: string, templateId: string, form: HTMLFormElement) => Promise<{ status: number; text: string }>;
+    };
+  }
+}
 
 function App() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [activeSection, setActiveSection] = useState('home');
-  const [mousePosition, setMousePosition] = useState({ x: 0, y: 0 });
   const [isHovering, setIsHovering] = useState(false);
+  const [formStatus, setFormStatus] = useState<'idle' | 'sending' | 'success' | 'error'>('idle');
+  const [showPopup, setShowPopup] = useState(false);
+  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
+  const [formTouched, setFormTouched] = useState<Record<string, boolean>>({});
+  const formRef = useRef<HTMLFormElement>(null);
+  const cursorRef = useRef<HTMLDivElement>(null);
+  const cursorDotRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    const cursor = cursorRef.current;
+    const dot = cursorDotRef.current;
+
     const handleMouseMove = (e: MouseEvent) => {
-      setMousePosition({ x: e.clientX, y: e.clientY });
+      if (cursor) {
+        cursor.style.transform = `translate(${e.clientX - 12}px, ${e.clientY - 12}px)`;
+      }
+      if (dot) {
+        dot.style.transform = `translate(${e.clientX - 2}px, ${e.clientY - 2}px)`;
+      }
     };
 
-    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mousemove', handleMouseMove, { passive: true });
 
     const handleScroll = () => {
-      const sections = ['home', 'about', 'skills', 'projects', 'contact'];
+      const sections = ['home', 'about', 'experience', 'skills', 'projects', 'contact'];
       const currentSection = sections.find(section => {
         const element = document.getElementById(section);
         if (element) {
@@ -46,9 +76,21 @@ function App() {
     };
 
     window.addEventListener('scroll', handleScroll);
+
+    // Initialize EmailJS
+    if (window.emailjs) {
+      window.emailjs.init('TNzDjkcFgaKOX9w89');
+    }
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowPopup(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+
     return () => {
       window.removeEventListener('scroll', handleScroll);
       window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('keydown', handleKeyDown);
     };
   }, []);
 
@@ -60,57 +102,148 @@ function App() {
     setIsMenuOpen(false);
   };
 
+  const validateField = (name: string, value: string): string => {
+    switch (name) {
+      case 'user_name':
+        if (!value.trim()) return 'Name is required';
+        if (value.trim().length < 2) return 'Name must be at least 2 characters';
+        return '';
+      case 'user_email':
+        if (!value.trim()) return 'Email is required';
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return 'Please enter a valid email';
+        return '';
+      case 'title':
+        if (!value.trim()) return 'Subject is required';
+        return '';
+      case 'message':
+        if (!value.trim()) return 'Message is required';
+        if (value.trim().length < 10) return 'Message must be at least 10 characters';
+        return '';
+      default:
+        return '';
+    }
+  };
+
+  const handleBlur = (e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    const { name, value } = e.target;
+    setFormTouched(prev => ({ ...prev, [name]: true }));
+    setFormErrors(prev => ({ ...prev, [name]: validateField(name, value) }));
+  };
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    const { name, value } = e.target;
+    if (formTouched[name]) {
+      setFormErrors(prev => ({ ...prev, [name]: validateField(name, value) }));
+    }
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!formRef.current) return;
+
+    const form = formRef.current;
+    const formData = new FormData(form);
+    const errors: Record<string, string> = {};
+    const touched: Record<string, boolean> = {};
+
+    ['user_name', 'user_email', 'title', 'message'].forEach(field => {
+      touched[field] = true;
+      errors[field] = validateField(field, (formData.get(field) as string) || '');
+    });
+
+    setFormTouched(touched);
+    setFormErrors(errors);
+
+    if (Object.values(errors).some(err => err)) return;
+
+    setFormStatus('sending');
+
+    // Send admin email + auto-reply to user
+    Promise.all([
+      window.emailjs.sendForm('service_4jboy6s', 'template_0mp74o6', form),
+      window.emailjs.sendForm('service_4jboy6s', 'template_za1zs87', form),
+    ])
+      .then(() => {
+        setFormStatus('success');
+        setShowPopup(true);
+        form.reset();
+        setFormErrors({});
+        setFormTouched({});
+        setTimeout(() => setFormStatus('idle'), 4000);
+      })
+      .catch(() => {
+        setFormStatus('error');
+        setTimeout(() => setFormStatus('idle'), 4000);
+      });
+  };
+
   const skills = {
     frontend: [
-      { name: 'React', level: 90 },
-      { name: 'TypeScript', level: 85 },
-      { name: 'Next.js', level: 88 },
-      { name: 'Tailwind CSS', level: 92 },
+      { name: 'React.js', level: 85 },
+      { name: 'Angular', level: 70 },
       { name: 'JavaScript', level: 90 },
-      { name: 'Vue.js', level: 75 }
+      { name: 'jQuery', level: 80 },
+      { name: 'HTML & CSS', level: 92 },
+      { name: 'Bootstrap', level: 85 }
     ],
     backend: [
-      { name: 'Node.js', level: 88 },
-      { name: 'Python', level: 82 },
-      { name: 'Express.js', level: 85 },
-      { name: 'MongoDB', level: 80 },
-      { name: 'PostgreSQL', level: 78 },
-      { name: 'REST APIs', level: 90 }
+      { name: 'Node.js', level: 90 },
+      { name: 'Express.js', level: 88 },
+      { name: 'REST APIs', level: 90 },
+      { name: 'MongoDB', level: 82 },
+      { name: 'MySQL', level: 80 },
+      { name: 'Firebase', level: 78 }
     ],
     tools: [
       { name: 'Git', level: 85 },
-      { name: 'Docker', level: 75 },
-      { name: 'AWS', level: 70 },
-      { name: 'Firebase', level: 80 },
-      { name: 'Vercel', level: 85 },
-      { name: 'Figma', level: 70 }
+      { name: 'Meta WhatsApp API', level: 88 },
+      { name: 'EJS Templates', level: 82 },
+      { name: 'Postman', level: 85 },
+      { name: 'VS Code', level: 90 },
+      { name: 'Payment Gateways', level: 78 }
     ]
   };
 
   const projects = [
     {
-      title: 'E-Commerce Platform',
-      description: 'Full-stack e-commerce solution with payment integration, inventory management, and admin dashboard.',
-      technologies: ['React', 'Node.js', 'MongoDB', 'Stripe'],
-      image: 'https://images.pexels.com/photos/230544/pexels-photo-230544.jpeg?auto=compress&cs=tinysrgb&w=800',
-      demoUrl: '#',
-      githubUrl: '#'
+      title: 'WhatsApp Chatbot Backend',
+      description: 'Developed a WhatsApp chatbot using Node.js, integrating Meta WhatsApp Business API and third-party APIs for automated interactions, scheduling, and real-time notifications with admin and user panels.',
+      technologies: ['Node.js', 'Meta API', 'MySQL', 'REST APIs'],
+      image: 'https://images.pexels.com/photos/607812/pexels-photo-607812.jpeg?auto=compress&cs=tinysrgb&w=800',
+      icon: MessageCircle,
+      iconColor: 'text-green-400',
+      iconBg: 'bg-green-400/10 border-green-400/30',
+      label: 'WhatsApp Bot',
     },
     {
-      title: 'Task Management App',
-      description: 'Collaborative task management application with real-time updates, team collaboration, and progress tracking.',
-      technologies: ['Next.js', 'TypeScript', 'PostgreSQL', 'Socket.io'],
-      image: 'https://images.pexels.com/photos/3184291/pexels-photo-3184291.jpeg?auto=compress&cs=tinysrgb&w=800',
-      demoUrl: '#',
-      githubUrl: '#'
+      title: 'Taxi Booking Platform',
+      description: 'Built the frontend of a taxi booking system with admin panel, web panel, and booking panel using Node.js, Express, and EJS. Contributed to backend API integration and responsive UI design.',
+      technologies: ['Node.js', 'Express', 'EJS', 'Bootstrap'],
+      image: 'https://images.pexels.com/photos/2526128/pexels-photo-2526128.jpeg?auto=compress&cs=tinysrgb&w=800',
+      icon: Car,
+      iconColor: 'text-cyan-400',
+      iconBg: 'bg-cyan-400/10 border-cyan-400/30',
+      label: 'Web App',
     },
     {
-      title: 'Social Media Dashboard',
-      description: 'Analytics dashboard for social media management with data visualization and automated reporting.',
-      technologies: ['Vue.js', 'Python', 'FastAPI', 'Chart.js'],
-      image: 'https://images.pexels.com/photos/265087/pexels-photo-265087.jpeg?auto=compress&cs=tinysrgb&w=800',
-      demoUrl: '#',
-      githubUrl: '#'
+      title: 'Drone Booking Service',
+      description: 'Developed the complete backend for a drone booking platform for farmers, with RESTful APIs supporting booking workflows, real-time chat, payment gateway, and Firebase push notifications.',
+      technologies: ['Node.js', 'Firebase', 'REST APIs', 'Payment Gateway'],
+      image: 'https://images.pexels.com/photos/442587/pexels-photo-442587.jpeg?auto=compress&cs=tinysrgb&w=800',
+      icon: Plane,
+      iconColor: 'text-emerald-400',
+      iconBg: 'bg-emerald-400/10 border-emerald-400/30',
+      label: 'Web App',
+    },
+    {
+      title: 'Cinema Platform',
+      description: 'Built scalable backend for a cinema platform where talent can create profiles, get approved by admins, and be hired for movie projects. Includes real-time chat, payments, and Firebase notifications.',
+      technologies: ['Node.js', 'MySQL', 'Firebase', 'REST APIs'],
+      image: 'https://images.pexels.com/photos/7991579/pexels-photo-7991579.jpeg?auto=compress&cs=tinysrgb&w=800',
+      icon: Film,
+      iconColor: 'text-yellow-400',
+      iconBg: 'bg-yellow-400/10 border-yellow-400/30',
+      label: 'Web App',
     }
   ];
 
@@ -118,18 +251,16 @@ function App() {
     <div className="min-h-screen bg-slate-900 text-white cursor-none overflow-x-hidden">
       {/* Custom Cursor */}
       <div
-        className={`fixed top-0 left-0 w-6 h-6 bg-gradient-to-r from-cyan-400 to-emerald-400 rounded-full pointer-events-none z-50 transition-all duration-300 ${
+        ref={cursorRef}
+        className={`fixed top-0 left-0 w-6 h-6 bg-gradient-to-r from-cyan-400 to-emerald-400 rounded-full pointer-events-none z-50 ${
           isHovering ? 'scale-150 opacity-80' : 'scale-100 opacity-60'
         }`}
-        style={{
-          transform: `translate(${mousePosition.x - 12}px, ${mousePosition.y - 12}px)`,
-        }}
+        style={{ willChange: 'transform', transition: 'scale 0.2s, opacity 0.2s' }}
       />
       <div
+        ref={cursorDotRef}
         className="fixed top-0 left-0 w-1 h-1 bg-white rounded-full pointer-events-none z-50"
-        style={{
-          transform: `translate(${mousePosition.x - 2}px, ${mousePosition.y - 2}px)`,
-        }}
+        style={{ willChange: 'transform' }}
       />
 
       {/* Floating Particles */}
@@ -151,12 +282,12 @@ function App() {
       <nav className="fixed top-0 w-full bg-slate-900/95 backdrop-blur-sm border-b border-slate-800 z-40 animate-slide-down">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-16">
-            <div className="text-xl font-bold text-cyan-400 animate-pulse-glow"> &lt;&gt;</div>
+            <div className="text-xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-emerald-400 animate-pulse-glow">Sathish M</div>
              
             {/* Desktop Navigation */}
             <div className="hidden md:block">
               <div className="flex space-x-8">
-                {['home', 'about', 'skills', 'projects', 'contact'].map((item) => (
+                {['home', 'about', 'experience', 'skills', 'projects', 'contact'].map((item) => (
                   <button
                     key={item}
                     onClick={() => scrollToSection(item)}
@@ -191,7 +322,7 @@ function App() {
           {isMenuOpen && (
             <div className="md:hidden animate-slide-down">
               <div className="px-2 pt-2 pb-3 space-y-1 sm:px-3 bg-slate-800 rounded-b-lg">
-                {['home', 'about', 'skills', 'projects', 'contact'].map((item) => (
+                {['home', 'about', 'experience', 'skills', 'projects', 'contact'].map((item) => (
                   <button
                     key={item}
                     onClick={() => scrollToSection(item)}
@@ -218,11 +349,11 @@ function App() {
             <h1 className="text-5xl md:text-7xl font-bold mb-6">
               <span className="text-white animate-type-writer">Hi, I'm </span>
               <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-emerald-400 animate-gradient-text">
-                M Sathish
+                Sathish M
               </span>
             </h1>
             <p className="text-xl md:text-2xl text-slate-300 mb-8 max-w-3xl mx-auto leading-relaxed animate-fade-in-delayed">
-              Fullstack Developer crafting exceptional digital experiences with modern technologies
+              Software Developer specializing in Node.js & React.js — building robust backends and seamless digital experiences
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               <button
@@ -266,21 +397,22 @@ function App() {
             </div>
             
             <div className="space-y-6 animate-slide-in-right">
-              <h3 className="text-2xl font-bold text-cyan-400">Passionate Fullstack Developer</h3>
+              <h3 className="text-2xl font-bold text-cyan-400">Passionate Software Developer</h3>
               <p className="text-lg text-slate-300 leading-relaxed">
-                With over 3 years of experience in fullstack development, I specialize in creating 
-                robust web applications that deliver exceptional user experiences. My expertise spans 
-                across modern frontend frameworks and backend technologies.
+                Backend Developer at Hepto Technologies with expertise in Node.js and React.js.
+                I specialize in building WhatsApp chatbots, scalable REST APIs, and full-stack web
+                applications that deliver real business value.
               </p>
               <p className="text-lg text-slate-300 leading-relaxed">
-                I'm passionate about writing clean, maintainable code and staying up-to-date with the 
-                latest industry trends. Whether it's building responsive UIs or designing scalable APIs, 
-                I bring dedication and innovation to every project.
+                From developing chatbot backends with Meta's WhatsApp Business API to building
+                complete booking platforms and cinema portals, I thrive on challenges and deliver
+                high-quality results. I'm passionate about clean code, seamless integrations, and
+                creating solutions that work at scale.
               </p>
               
               <div className="grid grid-cols-2 gap-4 pt-6">
                 <div className="text-center p-4 bg-slate-800 rounded-lg hover:bg-slate-700 transition-all duration-300 hover:scale-105 animate-count-up">
-                  <div className="text-3xl font-bold text-cyan-400">15+</div>
+                  <div className="text-3xl font-bold text-cyan-400">10+</div>
                   <div className="text-slate-300">Projects Completed</div>
                 </div>
                 <div className="text-center p-4 bg-slate-800 rounded-lg hover:bg-slate-700 transition-all duration-300 hover:scale-105 animate-count-up-delayed">
@@ -293,8 +425,105 @@ function App() {
         </div>
       </section>
 
+      {/* Experience & Education Section */}
+      <section id="experience" className="py-20 bg-slate-800/50 px-4 sm:px-6 lg:px-8 animate-fade-in-scroll">
+        <div className="max-w-6xl mx-auto">
+          <div className="text-center mb-16">
+            <h2 className="text-4xl md:text-5xl font-bold mb-6 animate-slide-up">Experience & Education</h2>
+            <div className="w-20 h-1 bg-gradient-to-r from-cyan-400 to-emerald-400 mx-auto rounded-full animate-expand"></div>
+          </div>
+
+          <div className="grid md:grid-cols-2 gap-12">
+            {/* Experience */}
+            <div className="animate-slide-in-left">
+              <div className="flex items-center mb-8">
+                <Briefcase className="text-cyan-400 mr-3" size={28} />
+                <h3 className="text-2xl font-bold">Experience</h3>
+              </div>
+              <div className="space-y-8">
+                <div className="relative pl-8 border-l-2 border-cyan-400/30">
+                  <div className="absolute -left-2.5 top-0 w-5 h-5 bg-cyan-400 rounded-full"></div>
+                  <div className="bg-slate-800 p-6 rounded-xl border border-slate-700 hover:border-cyan-400/50 transition-all duration-300 hover:scale-105">
+                    <div className="flex justify-between items-start mb-2 flex-wrap gap-2">
+                      <h4 className="text-lg font-bold text-cyan-400">Backend Developer</h4>
+                      <span className="text-sm text-emerald-400 bg-emerald-400/10 px-3 py-1 rounded-full">May 2023 - Present</span>
+                    </div>
+                    <p className="text-slate-400 mb-3 font-medium">Hepto Technologies</p>
+                    <ul className="text-slate-300 space-y-2 text-sm">
+                      <li>Developed WhatsApp chatbots using Meta's platform and third-party APIs</li>
+                      <li>Built robust backend systems with seamless front-end integration</li>
+                      <li>Collaborated with cross-functional teams to deliver scalable solutions</li>
+                    </ul>
+                  </div>
+                </div>
+
+                <div className="relative pl-8 border-l-2 border-cyan-400/30">
+                  <div className="absolute -left-2.5 top-0 w-5 h-5 bg-slate-600 rounded-full border-2 border-cyan-400"></div>
+                  <div className="bg-slate-800 p-6 rounded-xl border border-slate-700 hover:border-cyan-400/50 transition-all duration-300 hover:scale-105">
+                    <div className="flex justify-between items-start mb-2 flex-wrap gap-2">
+                      <h4 className="text-lg font-bold text-cyan-400">Trainee</h4>
+                      <span className="text-sm text-slate-400 bg-slate-700 px-3 py-1 rounded-full">Nov 2022 - Apr 2023</span>
+                    </div>
+                    <p className="text-slate-400 mb-3 font-medium">PCS Technology</p>
+                    <ul className="text-slate-300 space-y-2 text-sm">
+                      <li>Hands-on training in React.js and Node.js web development</li>
+                      <li>Built proficiency in HTML, JavaScript, and full-stack workflows</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Education */}
+            <div className="animate-slide-in-right">
+              <div className="flex items-center mb-8">
+                <GraduationCap className="text-emerald-400 mr-3" size={28} />
+                <h3 className="text-2xl font-bold">Education</h3>
+              </div>
+              <div className="space-y-8">
+                <div className="relative pl-8 border-l-2 border-emerald-400/30">
+                  <div className="absolute -left-2.5 top-0 w-5 h-5 bg-emerald-400 rounded-full"></div>
+                  <div className="bg-slate-800 p-6 rounded-xl border border-slate-700 hover:border-emerald-400/50 transition-all duration-300 hover:scale-105">
+                    <div className="flex justify-between items-start mb-2 flex-wrap gap-2">
+                      <h4 className="text-lg font-bold text-emerald-400">BCA</h4>
+                      <span className="text-sm text-slate-400 bg-slate-700 px-3 py-1 rounded-full">2019 - 2022</span>
+                    </div>
+                    <p className="text-slate-400 mb-1 font-medium">JP College of Arts and Science, Aagarakattu</p>
+                    <p className="text-cyan-400 text-sm">CGPA: 75%</p>
+                  </div>
+                </div>
+
+                <div className="relative pl-8 border-l-2 border-emerald-400/30">
+                  <div className="absolute -left-2.5 top-0 w-5 h-5 bg-slate-600 rounded-full border-2 border-emerald-400"></div>
+                  <div className="bg-slate-800 p-6 rounded-xl border border-slate-700 hover:border-emerald-400/50 transition-all duration-300 hover:scale-105">
+                    <div className="flex justify-between items-start mb-2 flex-wrap gap-2">
+                      <h4 className="text-lg font-bold text-emerald-400">HSC</h4>
+                      <span className="text-sm text-slate-400 bg-slate-700 px-3 py-1 rounded-full">2018 - 2019</span>
+                    </div>
+                    <p className="text-slate-400 mb-1 font-medium">Punitha Arulappar HSS, Avudayanoor</p>
+                    <p className="text-cyan-400 text-sm">CGPA: 70.25%</p>
+                  </div>
+                </div>
+
+                <div className="relative pl-8 border-l-2 border-emerald-400/30">
+                  <div className="absolute -left-2.5 top-0 w-5 h-5 bg-slate-600 rounded-full border-2 border-emerald-400"></div>
+                  <div className="bg-slate-800 p-6 rounded-xl border border-slate-700 hover:border-emerald-400/50 transition-all duration-300 hover:scale-105">
+                    <div className="flex justify-between items-start mb-2 flex-wrap gap-2">
+                      <h4 className="text-lg font-bold text-emerald-400">SSLC</h4>
+                      <span className="text-sm text-slate-400 bg-slate-700 px-3 py-1 rounded-full">2016 - 2017</span>
+                    </div>
+                    <p className="text-slate-400 mb-1 font-medium">Punitha Arulappar HSS, Avudayanoor</p>
+                    <p className="text-cyan-400 text-sm">CGPA: 82%</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* Skills Section */}
-      <section id="skills" className="py-20 bg-slate-800/50 px-4 sm:px-6 lg:px-8 animate-fade-in-scroll">
+      <section id="skills" className="py-20 px-4 sm:px-6 lg:px-8 animate-fade-in-scroll">
         <div className="max-w-6xl mx-auto">
           <div className="text-center mb-16">
             <h2 className="text-4xl md:text-5xl font-bold mb-6 animate-slide-up">Skills & Technologies</h2>
@@ -378,66 +607,77 @@ function App() {
       </section>
 
       {/* Projects Section */}
-      <section id="projects" className="py-20 px-4 sm:px-6 lg:px-8 animate-fade-in-scroll">
+      <section id="projects" className="py-20 bg-slate-800/50 px-4 sm:px-6 lg:px-8 animate-fade-in-scroll">
         <div className="max-w-6xl mx-auto">
           <div className="text-center mb-16">
             <h2 className="text-4xl md:text-5xl font-bold mb-6 animate-slide-up">Featured Projects</h2>
             <div className="w-20 h-1 bg-gradient-to-r from-cyan-400 to-emerald-400 mx-auto rounded-full animate-expand"></div>
           </div>
 
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
+          <div className="space-y-8">
             {projects.map((project, index) => (
-              <div 
-                key={index} 
-                className="bg-slate-800 rounded-xl overflow-hidden border border-slate-700 hover:border-cyan-400/50 transition-all duration-500 hover:transform hover:scale-110 hover:shadow-2xl hover:shadow-cyan-400/20 animate-project-card"
+              <div
+                key={index}
+                className={`group relative bg-slate-800 rounded-2xl overflow-hidden border border-slate-700 hover:border-cyan-400/50 transition-all duration-500 hover:shadow-2xl hover:shadow-cyan-400/10 animate-project-card ${
+                  index % 2 === 0 ? 'md:flex-row' : 'md:flex-row-reverse'
+                } flex flex-col md:flex`}
                 style={{ animationDelay: `${index * 0.2}s` }}
                 onMouseEnter={() => setIsHovering(true)}
                 onMouseLeave={() => setIsHovering(false)}
               >
-                <div className="relative overflow-hidden">
+                {/* Project Image Side */}
+                <div className="relative md:w-2/5 overflow-hidden">
                   <img
                     src={project.image}
                     alt={project.title}
-                    className="w-full h-48 object-cover transition-transform duration-500 hover:scale-125"
+                    className="w-full h-56 md:h-full object-cover transition-transform duration-700 group-hover:scale-110"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-slate-900/80 to-transparent hover:from-slate-900/60 transition-all duration-300"></div>
+                  <div className="absolute inset-0 bg-gradient-to-t md:bg-gradient-to-r from-slate-900/90 via-slate-900/40 to-transparent"></div>
+                  <div className="absolute top-4 left-4">
+                    <div className={`p-2.5 rounded-xl border backdrop-blur-sm ${project.iconBg}`}>
+                      <project.icon size={22} className={project.iconColor} />
+                    </div>
+                  </div>
+                  <div className="absolute bottom-4 left-4 md:hidden">
+                    <span className="text-xs font-mono text-cyan-400 bg-slate-900/80 px-3 py-1 rounded-full backdrop-blur-sm">
+                      0{index + 1}
+                    </span>
+                  </div>
                 </div>
-                
-                <div className="p-6">
-                  <h3 className="text-xl font-bold mb-3 text-cyan-400">{project.title}</h3>
-                  <p className="text-slate-300 mb-4 leading-relaxed">{project.description}</p>
-                  
-                  <div className="flex flex-wrap gap-2 mb-4">
+
+                {/* Project Content Side */}
+                <div className="md:w-3/5 p-6 md:p-8 flex flex-col justify-center relative">
+                  {/* Project Number */}
+                  <span className="hidden md:block absolute top-6 right-8 text-6xl font-bold text-slate-700/50 group-hover:text-cyan-400/10 transition-colors duration-500">
+                    0{index + 1}
+                  </span>
+
+                  {/* Icon Badge */}
+                  <div className="flex items-center gap-3 mb-4">
+                    <div className={`p-2 rounded-lg border ${project.iconBg}`}>
+                      <project.icon size={20} className={project.iconColor} />
+                    </div>
+                    <span className={`text-xs font-semibold uppercase tracking-wider ${project.iconColor}`}>
+                      {project.label}
+                    </span>
+                  </div>
+
+                  <h3 className="text-xl md:text-2xl font-bold mb-3 text-white group-hover:text-cyan-400 transition-colors duration-300">
+                    {project.title}
+                  </h3>
+                  <p className="text-slate-400 mb-5 leading-relaxed text-sm md:text-base">
+                    {project.description}
+                  </p>
+
+                  <div className="flex flex-wrap gap-2">
                     {project.technologies.map((tech, techIndex) => (
                       <span
                         key={techIndex}
-                        className="px-3 py-1 bg-slate-700 text-cyan-400 text-xs rounded-full hover:bg-cyan-400 hover:text-slate-900 transition-all duration-300 animate-tech-tag"
-                        style={{ animationDelay: `${techIndex * 0.1}s` }}
+                        className="px-3 py-1.5 bg-slate-700/80 text-cyan-400 text-xs font-medium rounded-lg border border-slate-600/50 hover:bg-cyan-400 hover:text-slate-900 hover:border-cyan-400 transition-all duration-300"
                       >
                         {tech}
                       </span>
                     ))}
-                  </div>
-                  
-                  <div className="flex gap-3">
-                    <a
-                      href={project.demoUrl}
-                      onMouseEnter={() => setIsHovering(true)}
-                      onMouseLeave={() => setIsHovering(false)}
-                      className="flex items-center gap-2 px-4 py-2 bg-cyan-500 text-white rounded-lg hover:bg-cyan-600 hover:scale-110 hover:shadow-lg transition-all duration-300 text-sm"
-                    >
-                      <ExternalLink size={16} />
-                      Demo
-                    </a>
-                    <a
-                      href={project.githubUrl}
-                      onMouseEnter={() => setIsHovering(true)}
-                      onMouseLeave={() => setIsHovering(false)}
-                      className="flex items-center gap-2 px-4 py-2 border border-slate-600 text-slate-300 rounded-lg hover:border-slate-500 hover:scale-110 hover:shadow-lg transition-all duration-300 text-sm"
-                    >
-                      <Github size={16} />
-                      Code
-                    </a>
                   </div>
                 </div>
               </div>
@@ -464,7 +704,7 @@ function App() {
                 <Mail className="text-cyan-400" size={24} />
                 <div>
                   <h4 className="font-medium">Email</h4>
-                  <p className="text-slate-300">sathish.dev@gmail.com</p>
+                  <p className="text-slate-300">sathishmohan826@gmail.com</p>
                 </div>
               </div>
               
@@ -472,7 +712,7 @@ function App() {
                 <Phone className="text-emerald-400" size={24} />
                 <div>
                   <h4 className="font-medium">Phone</h4>
-                  <p className="text-slate-300">+91 9876543210</p>
+                  <p className="text-slate-300">+91 6379982716</p>
                 </div>
               </div>
               
@@ -480,25 +720,18 @@ function App() {
                 <MapPin className="text-yellow-400" size={24} />
                 <div>
                   <h4 className="font-medium">Location</h4>
-                  <p className="text-slate-300">Chennai, India</p>
+                  <p className="text-slate-300">Tenkasi, Tamil Nadu, India</p>
                 </div>
               </div>
 
               <div className="flex space-x-4 pt-6">
-                <a 
-                  href="#" 
-                  onMouseEnter={() => setIsHovering(true)}
-                  onMouseLeave={() => setIsHovering(false)}
-                  className="p-3 bg-slate-700 hover:bg-cyan-500 rounded-lg transition-all duration-300 hover:scale-110 hover:shadow-lg animate-social-icon"
-                >
-                  <Github size={24} />
-                </a>
-                <a 
-                  href="#" 
+                <a
+                  href="https://linkedin.com/in/mcsathish"
+                  target="_blank"
+                  rel="noopener noreferrer"
                   onMouseEnter={() => setIsHovering(true)}
                   onMouseLeave={() => setIsHovering(false)}
                   className="p-3 bg-slate-700 hover:bg-blue-500 rounded-lg transition-all duration-300 hover:scale-110 hover:shadow-lg animate-social-icon"
-                  style={{ animationDelay: '0.1s' }}
                 >
                   <Linkedin size={24} />
                 </a>
@@ -506,41 +739,114 @@ function App() {
             </div>
 
             {/* Contact Form */}
-            <form className="space-y-6 animate-slide-in-right">
+            <form ref={formRef} onSubmit={handleSubmit} className="space-y-5 animate-slide-in-right" noValidate>
               <div>
                 <input
                   type="text"
+                  name="user_name"
                   placeholder="Your Name"
+                  onBlur={handleBlur}
+                  onChange={handleChange}
                   onMouseEnter={() => setIsHovering(true)}
                   onMouseLeave={() => setIsHovering(false)}
-                  className="w-full px-4 py-3 bg-slate-700 border border-slate-600 rounded-lg focus:outline-none focus:border-cyan-400 text-white placeholder-slate-400"
+                  className={`w-full px-4 py-3 bg-slate-700 border rounded-lg focus:outline-none focus:ring-1 text-white placeholder-slate-400 transition-all duration-300 ${
+                    formTouched.user_name && formErrors.user_name
+                      ? 'border-red-500 focus:border-red-500 focus:ring-red-500/50'
+                      : formTouched.user_name && !formErrors.user_name
+                      ? 'border-green-500 focus:border-green-500 focus:ring-green-500/50'
+                      : 'border-slate-600 focus:border-cyan-400 focus:ring-cyan-400/50'
+                  }`}
                 />
+                {formTouched.user_name && formErrors.user_name && (
+                  <p className="mt-1.5 text-sm text-red-400 flex items-center gap-1.5 animate-slide-down">
+                    <AlertCircle size={14} /> {formErrors.user_name}
+                  </p>
+                )}
               </div>
               <div>
                 <input
                   type="email"
+                  name="user_email"
                   placeholder="Your Email"
+                  onBlur={handleBlur}
+                  onChange={handleChange}
                   onMouseEnter={() => setIsHovering(true)}
                   onMouseLeave={() => setIsHovering(false)}
-                  className="w-full px-4 py-3 bg-slate-700 border border-slate-600 rounded-lg focus:outline-none focus:border-cyan-400 text-white placeholder-slate-400"
+                  className={`w-full px-4 py-3 bg-slate-700 border rounded-lg focus:outline-none focus:ring-1 text-white placeholder-slate-400 transition-all duration-300 ${
+                    formTouched.user_email && formErrors.user_email
+                      ? 'border-red-500 focus:border-red-500 focus:ring-red-500/50'
+                      : formTouched.user_email && !formErrors.user_email
+                      ? 'border-green-500 focus:border-green-500 focus:ring-green-500/50'
+                      : 'border-slate-600 focus:border-cyan-400 focus:ring-cyan-400/50'
+                  }`}
                 />
+                {formTouched.user_email && formErrors.user_email && (
+                  <p className="mt-1.5 text-sm text-red-400 flex items-center gap-1.5 animate-slide-down">
+                    <AlertCircle size={14} /> {formErrors.user_email}
+                  </p>
+                )}
+              </div>
+              <div>
+                <input
+                  type="text"
+                  name="title"
+                  placeholder="Subject"
+                  onBlur={handleBlur}
+                  onChange={handleChange}
+                  onMouseEnter={() => setIsHovering(true)}
+                  onMouseLeave={() => setIsHovering(false)}
+                  className={`w-full px-4 py-3 bg-slate-700 border rounded-lg focus:outline-none focus:ring-1 text-white placeholder-slate-400 transition-all duration-300 ${
+                    formTouched.title && formErrors.title
+                      ? 'border-red-500 focus:border-red-500 focus:ring-red-500/50'
+                      : formTouched.title && !formErrors.title
+                      ? 'border-green-500 focus:border-green-500 focus:ring-green-500/50'
+                      : 'border-slate-600 focus:border-cyan-400 focus:ring-cyan-400/50'
+                  }`}
+                />
+                {formTouched.title && formErrors.title && (
+                  <p className="mt-1.5 text-sm text-red-400 flex items-center gap-1.5 animate-slide-down">
+                    <AlertCircle size={14} /> {formErrors.title}
+                  </p>
+                )}
               </div>
               <div>
                 <textarea
                   rows={5}
+                  name="message"
                   placeholder="Your Message"
+                  onBlur={handleBlur}
+                  onChange={handleChange}
                   onMouseEnter={() => setIsHovering(true)}
                   onMouseLeave={() => setIsHovering(false)}
-                  className="w-full px-4 py-3 bg-slate-700 border border-slate-600 rounded-lg focus:outline-none focus:border-cyan-400 text-white placeholder-slate-400 resize-none"
+                  className={`w-full px-4 py-3 bg-slate-700 border rounded-lg focus:outline-none focus:ring-1 text-white placeholder-slate-400 resize-none transition-all duration-300 ${
+                    formTouched.message && formErrors.message
+                      ? 'border-red-500 focus:border-red-500 focus:ring-red-500/50'
+                      : formTouched.message && !formErrors.message
+                      ? 'border-green-500 focus:border-green-500 focus:ring-green-500/50'
+                      : 'border-slate-600 focus:border-cyan-400 focus:ring-cyan-400/50'
+                  }`}
                 ></textarea>
+                {formTouched.message && formErrors.message && (
+                  <p className="mt-1.5 text-sm text-red-400 flex items-center gap-1.5 animate-slide-down">
+                    <AlertCircle size={14} /> {formErrors.message}
+                  </p>
+                )}
               </div>
               <button
                 type="submit"
+                disabled={formStatus === 'sending'}
                 onMouseEnter={() => setIsHovering(true)}
                 onMouseLeave={() => setIsHovering(false)}
-                className="w-full px-6 py-3 bg-gradient-to-r from-cyan-500 to-emerald-500 text-white font-medium rounded-lg hover:from-cyan-600 hover:to-emerald-600 transform hover:scale-110 hover:shadow-2xl hover:shadow-cyan-500/25 transition-all duration-300 animate-pulse-button"
+                className={`w-full px-6 py-3 font-medium rounded-lg transform transition-all duration-300 flex items-center justify-center gap-2 ${
+                  formStatus === 'error'
+                    ? 'bg-red-500 hover:bg-red-600 shadow-red-500/25'
+                    : 'bg-gradient-to-r from-cyan-500 to-emerald-500 hover:from-cyan-600 hover:to-emerald-600 hover:scale-105 hover:shadow-2xl hover:shadow-cyan-500/25'
+                } text-white disabled:opacity-70 disabled:hover:scale-100`}
               >
-                Send Message
+                {formStatus === 'idle' && <><Send size={18} /> Send Message</>}
+                {formStatus === 'sending' && <><Loader2 size={18} className="animate-spin" /> Sending...</>}
+                {formStatus === 'error' && <><AlertCircle size={18} /> Failed, Try Again</>}
+                {formStatus === 'success' && <><Send size={18} /> Send Message</>}
               </button>
             </form>
           </div>
@@ -550,9 +856,68 @@ function App() {
       {/* Footer */}
       <footer className="py-8 text-center border-t border-slate-800 animate-fade-in">
         <p className="text-slate-400">
-          © 2025 M Sathish. Built with React & Tailwind CSS.
+          © 2025 Sathish M. Built with React & Tailwind CSS.
         </p>
       </footer>
+
+      {/* WhatsApp Floating Button */}
+      <a
+        href="https://wa.me/916379982716"
+        target="_blank"
+        rel="noopener noreferrer"
+        onMouseEnter={() => setIsHovering(true)}
+        onMouseLeave={() => setIsHovering(false)}
+        className="fixed bottom-24 right-6 z-40 p-4 bg-green-500 hover:bg-green-600 rounded-full shadow-lg shadow-green-500/30 hover:shadow-green-500/50 hover:scale-110 transition-all duration-300 animate-bounce-slow"
+      >
+        <svg viewBox="0 0 24 24" width="28" height="28" fill="white">
+          <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/>
+        </svg>
+      </a>
+
+      {/* Success Popup Modal */}
+      {showPopup && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm animate-fade-in" onClick={() => setShowPopup(false)}></div>
+          <div className="relative z-10 bg-slate-800 border border-slate-700 rounded-2xl p-8 max-w-md w-full shadow-2xl shadow-cyan-500/10 animate-popup-in">
+            {/* Close Button */}
+            <button
+              onClick={() => setShowPopup(false)}
+              className="absolute top-4 right-4 z-10 p-1 text-slate-400 hover:text-white hover:bg-slate-700 rounded-lg transition-all duration-200"
+            >
+              <X size={20} />
+            </button>
+
+            {/* Success Icon */}
+            <div className="flex justify-center mb-6">
+              <div className="w-20 h-20 bg-gradient-to-br from-green-400 to-emerald-500 rounded-full flex items-center justify-center animate-popup-icon">
+                <CheckCircle size={40} className="text-white" />
+              </div>
+            </div>
+
+            {/* Content */}
+            <h3 className="text-2xl font-bold text-center text-white mb-3">Thank You!</h3>
+            <p className="text-slate-300 text-center leading-relaxed mb-2">
+              Your message has been sent successfully. I'll get back to you within <span className="text-cyan-400 font-semibold">24-72 hours</span>.
+            </p>
+            <p className="text-slate-400 text-center text-sm mb-6">
+              A confirmation email has been sent to your inbox.
+            </p>
+
+            {/* Divider */}
+            <div className="w-16 h-1 bg-gradient-to-r from-cyan-400 to-emerald-400 mx-auto rounded-full mb-6"></div>
+
+            {/* Action Button */}
+            <button
+              onClick={() => setShowPopup(false)}
+              onMouseEnter={() => setIsHovering(true)}
+              onMouseLeave={() => setIsHovering(false)}
+              className="w-full px-6 py-3 bg-gradient-to-r from-cyan-500 to-emerald-500 text-white font-medium rounded-lg hover:from-cyan-600 hover:to-emerald-600 hover:scale-105 hover:shadow-xl hover:shadow-cyan-500/25 transition-all duration-300"
+            >
+              Got it!
+            </button>
+          </div>
+        </div>
+      )}
 
       <style>{`
         @keyframes hero-entrance {
@@ -858,8 +1223,68 @@ function App() {
           animation: fade-in 1s ease-out;
         }
 
+        @keyframes popup-in {
+          0% {
+            opacity: 0;
+            transform: scale(0.7) translateY(20px);
+          }
+          60% {
+            transform: scale(1.05) translateY(0);
+          }
+          100% {
+            opacity: 1;
+            transform: scale(1) translateY(0);
+          }
+        }
+
+        @keyframes popup-icon {
+          0% {
+            opacity: 0;
+            transform: scale(0) rotate(-45deg);
+          }
+          60% {
+            transform: scale(1.2) rotate(10deg);
+          }
+          100% {
+            opacity: 1;
+            transform: scale(1) rotate(0deg);
+          }
+        }
+
+        .animate-popup-in {
+          animation: popup-in 0.5s ease-out;
+        }
+
+        .animate-popup-icon {
+          animation: popup-icon 0.6s ease-out 0.2s both;
+        }
+
         html {
           scroll-behavior: smooth;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+          width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+          background: #0f172a;
+        }
+
+        ::-webkit-scrollbar-thumb {
+          background: linear-gradient(180deg, #06b6d4, #34d399);
+          border-radius: 10px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+          background: linear-gradient(180deg, #22d3ee, #6ee7b7);
+        }
+
+        /* Firefox scrollbar */
+        html {
+          scrollbar-width: thin;
+          scrollbar-color: #06b6d4 #0f172a;
         }
 
         * {
